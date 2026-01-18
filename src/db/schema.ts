@@ -93,27 +93,48 @@ export const contestRelations = relations(contestsTable, ({ many }) => ({
 }));
 
 export const mcqQuestionsRelations = relations(mcqQuestionsTable, ({ one, many }) => ({
-    contest: one(contestsTable),
+    contest: one(contestsTable, {
+        references:  [contestsTable.id],
+        fields: [mcqQuestionsTable.contest_id]
+    }),
     submission: many(mcqSubmissionsTable)
 }));
 
 export const dsaProblemsRelations = relations(dsaProblemsTable, ({ one, many }) => ({
-    contest: one(contestsTable),
+    contest: one(contestsTable, {
+        fields: [dsaProblemsTable.contest_id],
+        references: [contestsTable.id]
+    }),
     submission: many(dsaSubmissionsTable),
     testCases: many(testCasesTable)
 }));
 
 export const TestCasesRelations = relations(testCasesTable, ({ one, many }) => ({
-    problems: one(dsaProblemsTable),
+    problems: one(dsaProblemsTable, {
+        fields: [testCasesTable.problem_id],
+        references: [dsaProblemsTable.id]
+    }),
 }));
 
 export const mcqSubmissionsRelations = relations(mcqSubmissionsTable, ({ one, many }) => ({
-    mcqQuestions: one(mcqQuestionsTable),
-    user: one(usersTable)
+    mcqQuestions: one(mcqQuestionsTable, {
+        fields: [mcqSubmissionsTable.question_id],
+        references: [mcqQuestionsTable.id]
+    }),
+    user: one(usersTable, {
+        fields: [mcqSubmissionsTable.user_id],
+        references: [usersTable.id]
+    })
 }));
 
 
 export const dsaSubmissionsRelations = relations(dsaSubmissionsTable, ({ one, many }) => ({
-    dsaProblem: one(dsaProblemsTable),
-    user: one(usersTable)
+    dsaProblem: one(dsaProblemsTable, {
+        fields: [dsaSubmissionsTable.problem_id],
+        references: [dsaProblemsTable.id]
+    }),
+    user: one(usersTable, {
+        fields: [dsaSubmissionsTable.user_id],
+        references: [usersTable.id]
+    })
 }));

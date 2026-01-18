@@ -5,17 +5,22 @@ import type { AuthRequest, leaderboardUser } from "../lib/types";
 import { AddDsaRequest, AddMcqRequest, CreateContestRequest, SubmitMcqRequest } from "../zod.schemas";
 import { sendErrorResponse, sendSuccessResponse } from "../lib/responses";
 import { db } from "../db/db";
-import { contestsTable, dsaProblemsTable, mcqQuestionsTable, mcqSubmissionsTable } from "../db/schema";
+import { contestsTable, dsaProblemsTable, mcqQuestionsTable, mcqSubmissionsTable, testCasesTable } from "../db/schema";
 
 const contestRouter = Router();
 
 contestRouter.post("/", authMiddleware, creatorOnly, async (req: AuthRequest, res) => {
     try {
-        const { data, success } = CreateContestRequest.safeParse(req.body);
+        const { data, success } = CreateContestRequest.safeParse({
+            ...req.body,
+            endTime: new Date(req.body.endTime),
+            startTime: new Date(req.body.startTime)
+        });
         if (!success) {
             sendErrorResponse(res, "INVALID_REQUEST", 400);
             return;
         }
+    
 
         const [createData] = await db.insert(contestsTable).values({
             title: data.title,
@@ -46,7 +51,7 @@ contestRouter.get("/:contestId", authMiddleware, async (req: AuthRequest, res) =
     try {
         const contestId = parseInt(req.params.contestId as string);
         if (!contestId) {
-            sendErrorResponse(res, "INVALID_REQUEST", 400);
+            sendErrorResponse(res, "CONTEST_NOT_FOUND", 404);
             return;
         }
 
@@ -72,7 +77,7 @@ contestRouter.get("/:contestId", authMiddleware, async (req: AuthRequest, res) =
             startTime: data.start_time,
             endTime: data.end_time,
             creatorId: data.creator_id,
-            mcq: data.mcqQuestions.map((q) => ({
+            mcqs: data.mcqQuestions.map((q) => ({
                 id: q.id,
                 questionText: q.question_text,
                 options: q.options,
@@ -81,7 +86,7 @@ contestRouter.get("/:contestId", authMiddleware, async (req: AuthRequest, res) =
             dsaProblems: data.dsaProblems.map((p) => ({
                 id: p.id,
                 title: p.title,
-                descripiton: p.description,
+                description: p.description,
                 tags: p.tags,
                 points: p.points,
                 timeLimit: p.time_limit,
@@ -171,7 +176,7 @@ contestRouter.post("/:contestId/mcq/:questionId/submit", authMiddleware, async (
             return;
         }
 
-        if (req.role == "creator") {
+        if (req.role == "creator" && contestData.creator_id == req.userId) {
             sendErrorResponse(res, "FORBIDDEN", 403);
             return;
         }
@@ -189,7 +194,7 @@ contestRouter.post("/:contestId/mcq/:questionId/submit", authMiddleware, async (
             where: ({ id }, { eq }) => eq(id, questionId)
         });
 
-        if (!questionData) {
+        if (!questionData || questionData.contest_id !== contestId) {
             sendErrorResponse(res, "QUESTION_NOT_FOUND", 404);
             return;
         }
@@ -253,6 +258,14 @@ contestRouter.post("/:contestId/dsa", authMiddleware, creatorOnly, async (req: A
             throw new Error("DB ERROR: Failed to insert data in dsa problems table");
         }
 
+        const testData = data.testCases.map(c=> ({
+            problem_id: createData.id,
+            input: c.input,
+            expected_output: c.expectedOutput,
+            is_hidden: c.isHidden
+        }))
+        await db.insert(testCasesTable).values(testData);
+
         sendSuccessResponse(res, { id: createData.id, contestId }, 201);
         return;
     }
@@ -266,7 +279,7 @@ contestRouter.get("/:contestId/leaderboard", authMiddleware, async (req: AuthReq
     try {
         const contestId = parseInt(req.params.contestId as string);
         if (isNaN(contestId)) {
-            sendErrorResponse(res, "INVALID_REQUEST", 400);
+            sendErrorResponse(res, "CONTEST_NOT_FOUND", 404);
             return;
         }
         const contestData = await db.query.contestsTable.findFirst({

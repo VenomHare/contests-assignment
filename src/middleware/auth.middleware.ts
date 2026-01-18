@@ -5,21 +5,21 @@ import jwt from "jsonwebtoken";
 
 interface JwtPayload {
     role: "creator"|"contestee",
-    userId: number
+    id: number
 }
 
 export const authMiddleware = async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
-        const token = req.headers.authorization?.replace("Bearer ", "");
+        const token = req.headers.authorization;
         if (!token) {
             sendErrorResponse(res, "UNAUTHORIZED", 401);
             return
         }
 
         const JWT_SECRET = process.env.JWT_SECRET!;
-        const data = jwt.verify(token, JWT_SECRET) as JwtPayload;
+        const data = jwt.verify(token.split(" ")[1] || "", JWT_SECRET) as JwtPayload;
 
-        req.userId = data.userId;
+        req.userId = data.id;
         req.role = data.role;
         next();
     }

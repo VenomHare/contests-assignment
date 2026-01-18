@@ -15,19 +15,19 @@ export const LoginBodyRequest = z.object({
 export const CreateContestRequest = z.object({
     title: z.string(),
     description: z.string(),
-    startTime: z.string(),
-    endTime: z.string()
+    startTime: z.date(),
+    endTime: z.date().min(new Date())
 });
 
 export const AddMcqRequest = z.object({
     questionText: z.string(),
     options: z.array(z.string()).nonempty(),
-    correctOptionIndex: z.number(),
+    correctOptionIndex: z.number().min(0).max(3),
     points: z.number()
 });
 
 export const SubmitMcqRequest = z.object({
-    selectedOptionIndex: z.number()
+    selectedOptionIndex: z.number().min(0)
 });
 
 export const testCaseZodObject = z.object({
@@ -43,10 +43,14 @@ export const AddDsaRequest = z.object({
     points: z.number(),
     timeLimit: z.number(),
     memoryLimit: z.number(),
-    testCases: z.array(testCaseZodObject)
+    testCases: z.array(z.object({
+        input: z.string(),
+        expectedOutput: z.string(),
+        isHidden: z.boolean()
+    })).nonempty()
 });
 
 export const SubmitDsaRequest = z.object({
-    code: z.string(),
+    code: z.string().min(1),
     language: z.string().max(50)
 });
